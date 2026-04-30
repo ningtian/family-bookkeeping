@@ -431,6 +431,29 @@
       25%      { transform: translateX(-6px); }
       75%      { transform: translateX(6px); }
     }
+
+    /* LOADING */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--gray-50);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 998;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--gray-200);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 14px; color: var(--gray-400); }
   </style>
 </head>
 <body>
@@ -568,6 +591,11 @@
 
 <div class="toast" id="toast"></div>
 
+<div id="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Loading data…</div>
+</div>
+
 <script>
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
@@ -579,6 +607,7 @@ function checkPassword() {
     sessionStorage.setItem('bk_auth', '1');
     document.getElementById('lock-screen').style.display = 'none';
     input.value = '';
+    init();
   } else {
     document.getElementById('lock-error').textContent = 'Incorrect password';
     input.classList.add('error');
@@ -593,6 +622,8 @@ document.getElementById('lock-input').addEventListener('keydown', e => {
 
 if (sessionStorage.getItem('bk_auth') === '1') {
   document.getElementById('lock-screen').style.display = 'none';
+} else {
+  document.getElementById('loading-overlay').style.display = 'none';
 }
 
 // ─── Settings ────────────────────────────────────────────────────────────────
@@ -603,175 +634,41 @@ function getSettings() {
   };
 }
 
-// ─── Historical data ──────────────────────────────────────────────────────────
-// Fields: year, month, p1 (Ning core), p2 (Meihua core), budget,
-//         notes (core details), other (未计算在内 total), otherNotes
+// ─── Google Sheets config ─────────────────────────────────────────────────────
 
-const HISTORY = [ //<BK_ENTRIES_START>
-  // 2020
-  {year:2020,month:8, p1:568,  p2:541,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2020,month:9, p1:358,  p2:915,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2020,month:10,p1:339,  p2:900,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2020,month:11,p1:570,  p2:990,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2020,month:12,p1:296,  p2:438,  budget:2000, notes:'', other:0, otherNotes:''},
-  // 2021
-  {year:2021,month:1, p1:414,  p2:634,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:2, p1:1100, p2:338,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:3, p1:1010, p2:522,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:4, p1:1426, p2:679,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:5, p1:1391, p2:1858, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:6, p1:9112, p2:891,  budget:2000, notes:'Move: medical+moving costs', other:0, otherNotes:''},
-  {year:2021,month:7, p1:3630, p2:10500,budget:2000, notes:'Move: Utah → California',    other:0, otherNotes:''},
-  {year:2021,month:8, p1:2090, p2:445,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:9, p1:1206, p2:718,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:10,p1:634,  p2:1170, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:11,p1:2756, p2:1228, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2021,month:12,p1:1015, p2:799,  budget:2000, notes:'', other:0, otherNotes:''},
-  // 2022
-  {year:2022,month:1, p1:1112, p2:1213, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:2, p1:1000, p2:752,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:3, p1:789,  p2:550,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:4, p1:1637, p2:1188, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:5, p1:2086, p2:1149, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:6, p1:1450, p2:1776, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:7, p1:846,  p2:1870, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:8, p1:689,  p2:781,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:9, p1:989,  p2:1160, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:10,p1:749,  p2:2140, budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:11,p1:1500, p2:650,  budget:2000, notes:'', other:0, otherNotes:''},
-  {year:2022,month:12,p1:2160, p2:1080, budget:2000, notes:'', other:0, otherNotes:''},
-  // 2023
-  {year:2023,month:1, p1:1348, p2:520,  budget:2000, notes:'', other:0,    otherNotes:''},
-  {year:2023,month:2, p1:675,  p2:1150, budget:2000, notes:'', other:1161, otherNotes:'机票1161'},
-  {year:2023,month:3, p1:944,  p2:1770, budget:2000, notes:'', other:0,    otherNotes:''},
-  {year:2023,month:4, p1:1055, p2:930,  budget:2000, notes:'', other:1657, otherNotes:'机票1657，换日期差价'},
-  {year:2023,month:5, p1:923,  p2:1330, budget:2000, notes:'', other:0,    otherNotes:''},
-  {year:2023,month:6, p1:766,  p2:760,  budget:2000, notes:'', other:0,    otherNotes:''},
-  {year:2023,month:7, p1:860,  p2:380,  budget:2000, notes:'', other:0,    otherNotes:''},
-  {year:2023,month:8, p1:1284, p2:195,  budget:2000, notes:'', other:3611, otherNotes:'机票3611'},
-  {year:2023,month:9, p1:2033, p2:470,  budget:2000, notes:'', other:927,  otherNotes:'机票927，换日期差价'},
-  {year:2023,month:10,p1:2990, p2:1100, budget:2000, notes:'买鞋360,外出吃饭200,uber200,家具处理费70',          other:1200, otherNotes:'车险1200'},
-  {year:2023,month:11,p1:2865, p2:264,  budget:2000, notes:'沙发1768,dyson380; 回国RMB11664(单独计算)',          other:0,    otherNotes:''},
-  {year:2023,month:12,p1:853,  p2:670,  budget:2000, notes:'',                                                    other:2869, otherNotes:'圣地亚哥旅游12/24-12/30: Gas237,Food382,Hotel996,Tickets710'},
-  // 2024
-  {year:2024,month:1, p1:1886, p2:950,  budget:2000, notes:'眼镜480,恒屹滑冰276',                                other:1889, otherNotes:'补交房产税1889'},
-  {year:2024,month:2, p1:4172, p2:1050, budget:2000, notes:'window insert 1100,书柜610,沙发400,投影仪820,报税350', other:0,    otherNotes:''},
-  {year:2024,month:3, p1:1051, p2:720,  budget:2000, notes:'',                                                    other:1425, otherNotes:'车险1425'},
-  {year:2024,month:4, p1:1585, p2:720,  budget:2000, notes:'',                                                    other:0,    otherNotes:''},
-  {year:2024,month:5, p1:1416, p2:670,  budget:2000, notes:'车年费350,大美国饭卡200',                             other:1889, otherNotes:'补交房产税1889'},
-  {year:2024,month:6, p1:893,  p2:970,  budget:2000, notes:'',                                                    other:0,    otherNotes:''},
-  {year:2024,month:7, p1:1205, p2:595,  budget:2000, notes:'',                                                    other:1082, otherNotes:'房屋险1082'},
-  {year:2024,month:8, p1:981,  p2:909,  budget:2000, notes:'',                                                    other:1372, otherNotes:'旅游开支1372'},
-  {year:2024,month:9, p1:2762, p2:260,  budget:2000, notes:'车轮胎1078,刹车油728,足球比赛150',                    other:0,    otherNotes:''},
-  {year:2024,month:10,p1:1306, p2:645,  budget:2000, notes:'',                                                    other:900,  otherNotes:'Dr.Chu 900'},
-  {year:2024,month:11,p1:2139, p2:1303, budget:2000, notes:'白车刹车584,衣服500,发球器383,眼科90,Quest补缴80,刹车片70', other:5239, otherNotes:'武术课2230,父母机票1954,车险730,妇产科诊所325'},
-  {year:2024,month:12,p1:2438, p2:629,  budget:2000, notes:'',                                                    other:0,    otherNotes:''},
-  // 2025
-  {year:2025,month:1, p1:1100, p2:390,  budget:2500, notes:'',                                  other:0,    otherNotes:''},
-  {year:2025,month:2, p1:1337, p2:1000, budget:2500, notes:'',                                  other:3150, otherNotes:'恒屹bike480,父母签证370,功夫续费2300'},
-  {year:2025,month:3, p1:1062, p2:880,  budget:2500, notes:'24hour月费45',                      other:2240, otherNotes:'父母来美机票2240'},
-  {year:2025,month:4, p1:893,  p2:1400, budget:2500, notes:'',                                  other:2107, otherNotes:'车险961,宜家家具746,车库门修理400'},
-  {year:2025,month:5, p1:1884, p2:1410, budget:2500, notes:'24hour季度费78,新百伦鞋325,东北医院100', other:1463, otherNotes:'车年费347,oil change+smog 250,车库门控制器866'},
-  {year:2025,month:6, p1:770,  p2:930,  budget:2500, notes:'',                                  other:1313, otherNotes:'恒屹生日party1000,瑄瑄出生补缴313'},
-  {year:2025,month:7, p1:1013, p2:1440, budget:2500, notes:'',                                  other:4195, otherNotes:'恒屹preschool150,岳母机票1300,项链1039,房屋保险1188,灰车减震器518'},
-  {year:2025,month:8, p1:1549, p2:1100, budget:2500, notes:'24hour年费300,书包108',              other:5263, otherNotes:'儿子回国机票1514,餐桌759,side table 287,after school学费2990'},
-  {year:2025,month:9, p1:1032, p2:1100, budget:2500, notes:'',                                  other:2463, otherNotes:'儿子眼科1300,手机1123'},
-  {year:2025,month:10,p1:193,  p2:1530, budget:2500, notes:'耳机200',                           other:1889, otherNotes:'回国费用1889'},
-  {year:2025,month:11,p1:1290, p2:1700, budget:2500, notes:'鞋137,电影61,老师贺卡200,羽绒服187,架子鼓300', other:3037, otherNotes:'父母机票1657,车险998,儿子眼镜382'},
-  {year:2025,month:12,p1:1532, p2:890,  budget:2500, notes:'田宁鞋170,岳母鞋78,小灰车电池230,airbnb320', other:0, otherNotes:''},
-  // 2026
-  {year:2026,month:1, p1:1370, p2:845,  budget:2500, notes:'泰国菜/中式自助/德州牛排270',   other:1015, otherNotes:'白车机油560,dealer诊断325,凤凰城机票130'},
-  {year:2026,month:2, p1:1260, p2:1600, budget:2500, notes:'衣服140,广式早茶170,年费95,美华恒屹衣服140', other:1100, otherNotes:'白车修理300,恒屹功夫比赛800'},
-  {year:2026,month:3, p1:904,  p2:1300, budget:2500, notes:'衣服234',                       other:8407, otherNotes:'车险1557,Tesla定金250,Tesla down payment 6000,refinance appraisal 600,恒屹学费630'},
-]; //<BK_ENTRIES_END>
+const GS_URL = 'https://script.google.com/macros/s/AKfycbyu6yqIcUT0Swkg_ZfQ_hVSCnOcn0vufEU-22M5yDVjPjFXB3x8MVLpSr5kmZ_uf-O0/exec';
 
-// ─── Storage ──────────────────────────────────────────────────────────────────
+// ─── In-memory cache ──────────────────────────────────────────────────────────
 
-function loadEntries() {
-  const stored = localStorage.getItem('bk_entries');
-  if (stored) {
-    const parsed = JSON.parse(stored);
-    return parsed.map(e => ({ other: 0, otherNotes: '', ...e }));
-  }
-  return HISTORY;
-}
+let entriesCache = [];
 
-function saveEntries(entries) {
-  localStorage.setItem('bk_entries', JSON.stringify(entries));
+// ─── Data API ─────────────────────────────────────────────────────────────────
+
+async function fetchAllEntries() {
+  const resp = await fetch(GS_URL + '?action=get');
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const data = await resp.json();
+  entriesCache = data.map(e => ({
+    year: Number(e.year), month: Number(e.month),
+    p1: Number(e.p1), p2: Number(e.p2), budget: Number(e.budget),
+    notes: e.notes || '', other: Number(e.other) || 0, otherNotes: e.otherNotes || '',
+  }));
 }
 
 function getEntries() {
-  return loadEntries().sort((a, b) => a.year !== b.year ? a.year - b.year : a.month - b.month);
+  return [...entriesCache].sort((a, b) => a.year !== b.year ? a.year - b.year : a.month - b.month);
 }
 
-// ─── GitHub sync ──────────────────────────────────────────────────────────────
-
-const GH_CONFIG = {
-  token: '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',
-  repo:  'ningtian/family-bookkeeping',
-  path:  'index.html',
-};
-
-function serializeEntry(e) {
-  const esc = s => (s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-  return `  {year:${e.year},month:${e.month},p1:${e.p1},p2:${e.p2},budget:${e.budget},notes:'${esc(e.notes)}',other:${e.other||0},otherNotes:'${esc(e.otherNotes)}'}`;
+async function apiUpsert(entry) {
+  const url = GS_URL + '?action=upsert&entry=' + encodeURIComponent(JSON.stringify(entry));
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 }
 
-async function pushToGitHub(allEntries) {
-  if (GH_CONFIG.token.startsWith('REPLACE')) return false;
-  try {
-    const headers = {
-      Authorization: `Bearer ${GH_CONFIG.token}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-    };
-    const getResp = await fetch(
-      `https://api.github.com/repos/${GH_CONFIG.repo}/contents/${GH_CONFIG.path}`,
-      { headers }
-    );
-    if (!getResp.ok) throw new Error(`GET ${getResp.status}`);
-    const { sha, content } = await getResp.json();
-
-    const html = decodeURIComponent(escape(atob(content.replace(/\n/g, ''))));
-    const START = 'const HISTORY = [ //<BK_ENTRIES_START>';
-    const END   = ']; //<BK_ENTRIES_END>';
-    const si = html.indexOf(START);
-    const ei = html.indexOf(END);
-    if (si === -1 || ei === -1) throw new Error('Markers not found');
-
-    const sorted = [...allEntries].sort((a, b) => a.year !== b.year ? a.year - b.year : a.month - b.month);
-    const updated = html.slice(0, si) + START + '\n' +
-                    sorted.map(serializeEntry).join(',\n') + '\n' +
-                    html.slice(ei);
-
-    const putResp = await fetch(
-      `https://api.github.com/repos/${GH_CONFIG.repo}/contents/${GH_CONFIG.path}`,
-      {
-        method: 'PUT',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: `Update entries ${new Date().toISOString().slice(0, 10)}`,
-          content: btoa(unescape(encodeURIComponent(updated))),
-          sha,
-        }),
-      }
-    );
-    if (!putResp.ok) throw new Error(`PUT ${putResp.status}`);
-    return true;
-  } catch (err) {
-    console.error('GitHub sync failed:', err);
-    return false;
-  }
-}
-
-async function syncAndClear(entries, successMsg, failMsg) {
-  const ok = await pushToGitHub(entries);
-  if (ok) {
-    localStorage.removeItem('bk_entries');
-    showToast(successMsg);
-  } else {
-    showToast(failMsg);
-  }
+async function apiDelete(year, month) {
+  const url = GS_URL + '?action=delete&year=' + year + '&month=' + month;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -980,19 +877,23 @@ async function saveEntry() {
   const notes      = document.getElementById('f-notes').value.trim();
   const otherNotes = document.getElementById('f-othernotes').value.trim();
 
-  const entries = loadEntries();
-  const idx   = entries.findIndex(e => e.year === y && e.month === m);
   const entry = { year: y, month: m, p1, p2, budget, notes, other, otherNotes };
 
-  if (idx >= 0) { entries[idx] = entry; } else { entries.push(entry); }
+  // Optimistic update
+  const idx = entriesCache.findIndex(e => e.year === y && e.month === m);
+  if (idx >= 0) entriesCache[idx] = entry; else entriesCache.push(entry);
 
-  saveEntries(entries);
   resetForm();
   renderAll();
   switchTab('dashboard');
-
-  showToast('Syncing…');
-  await syncAndClear(entries, 'Saved & synced ✓', 'Saved locally — sync failed');
+  showToast('Saving…');
+  try {
+    await apiUpsert(entry);
+    showToast('Saved ✓');
+  } catch (err) {
+    console.error('Save failed:', err);
+    showToast('Save failed — check connection');
+  }
 }
 
 function resetForm() {
@@ -1008,7 +909,7 @@ function resetForm() {
 }
 
 function editEntry(year, month) {
-  const e = loadEntries().find(en => en.year === year && en.month === month);
+  const e = entriesCache.find(en => en.year === year && en.month === month);
   if (!e) return;
   document.getElementById('f-month').value      = `${year}-${String(month).padStart(2,'0')}`;
   document.getElementById('f-budget').value     = e.budget;
@@ -1023,11 +924,19 @@ function editEntry(year, month) {
 
 async function deleteEntry(year, month) {
   if (!confirm(`Delete ${MONTHS[month]} ${year}?`)) return;
-  const entries = loadEntries().filter(e => !(e.year === year && e.month === month));
-  saveEntries(entries);
+  // Optimistic update
+  entriesCache = entriesCache.filter(e => !(e.year === year && e.month === month));
   renderAll();
-  showToast('Syncing…');
-  await syncAndClear(entries, 'Deleted & synced ✓', 'Deleted locally — sync failed');
+  showToast('Deleting…');
+  try {
+    await apiDelete(year, month);
+    showToast('Deleted ✓');
+  } catch (err) {
+    console.error('Delete failed:', err);
+    await fetchAllEntries();
+    renderAll();
+    showToast('Delete failed — check connection');
+  }
 }
 
 // ─── Charts ───────────────────────────────────────────────────────────────────
@@ -1205,8 +1114,26 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 
 function renderAll() { renderDashboard(); renderHistory(); }
 
-setupForm();
-renderAll();
+async function init() {
+  document.getElementById('loading-overlay').style.display = 'flex';
+  try {
+    await fetchAllEntries();
+    document.getElementById('loading-overlay').style.display = 'none';
+    setupForm();
+    renderAll();
+  } catch (err) {
+    console.error('Failed to load data:', err);
+    document.getElementById('loading-overlay').innerHTML = `
+      <div style="text-align:center;padding:24px">
+        <div style="font-size:24px;margin-bottom:12px">⚠️</div>
+        <div style="font-size:15px;font-weight:600;margin-bottom:8px">Failed to load data</div>
+        <div style="font-size:13px;color:var(--gray-400);margin-bottom:16px">${err.message}</div>
+        <button onclick="location.reload()" style="background:var(--blue);color:white;border:none;border-radius:8px;padding:10px 20px;font-size:14px;cursor:pointer">Retry</button>
+      </div>`;
+  }
+}
+
+if (sessionStorage.getItem('bk_auth') === '1') init();
 </script>
 </body>
 </html>
